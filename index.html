@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Indicadores TAT Técnica</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: oficina técnica, quadro de controlo sóbrio e direto
+   IDEA: a folha de registo semanal pendurada na parede da oficina, preenchida dia a dia
+   PICTURE: calendário anual com cada dia e semana a mostrar se já tem dados
+   COLOUR and TYPE: branco, tinta escura, azul-marinho #1f3f66 com azuis dos gráficos, âmbar para o que falta; Inter Tight + Inter
+   LAYOUT: estado do registo no topo, calendário e editor lado a lado, gráficos por baixo */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f9,#0f141b);--card:light-dark(#fff,#18202b);--ink:light-dark(#14161a,#e8edf3);--mut:light-dark(#5d6673,#9aa6b4);--line:light-dark(#e1e5eb,#2a3442);--navy:light-dark(#1f3f66,#9ec5e8);--an:#4a7fb5;--rep:#9ec5e8;--miss:#d98a00;--red:#c62828}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Inter Tight",Inter,sans-serif;line-height:1.08;margin:0;text-wrap:balance}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,36px) max(4vw,14px)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+button{font:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;gap:18px 32px;align-items:end;justify-content:space-between;margin-bottom:18px}
+.top h1{font-size:clamp(30px,4vw,44px);color:var(--navy)}
+.top p{margin:6px 0 0;color:var(--mut)}
+.yn{display:flex;gap:8px;margin-top:10px}.yn .btn{height:36px;font-size:14px}
+.stats{display:flex;flex-wrap:wrap;gap:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:170px}
+.stat b{display:block;font:700 22px/1.2 "Inter Tight",Inter,sans-serif;white-space:nowrap}
+.stat span{font-size:13px;color:var(--mut)}
+.stat.warn b{color:var(--miss)}
+.bar{position:relative;height:12px;border-radius:6px;background:var(--line);margin:4px 0 22px;overflow:visible}
+.bar i{position:absolute;inset:0 auto 0 0;border-radius:6px;background:var(--an)}
+.bar em{position:absolute;top:-4px;width:2px;height:20px;background:var(--ink)}
+.bar small{position:absolute;top:16px;font-size:12px;color:var(--mut);transform:translateX(-50%);white-space:nowrap}
+.note{font-size:14px;color:var(--mut);margin:0 0 14px}
+.note.err{color:var(--red)}
+</style>
+<div class="wrap">
+<style>
+#home h1{font-size:clamp(32px,4.5vw,48px);color:var(--navy)}
+#home .bk{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:18px;font-size:14px;color:var(--mut)}
+#home>p{color:var(--mut);margin:8px 0 22px}
+.areas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px}
+.area{display:flex;flex-direction:column;gap:12px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;color:var(--ink);min-height:250px;transition:border-color .15s,transform .15s}
+.area:hover{border-color:var(--navy);transform:translateY(-2px)}
+.area h2{font-size:28px;color:var(--navy)}
+.area .big{font:700 40px/1 "Inter Tight",Inter,sans-serif;font-variant-numeric:tabular-nums}
+.area .big small{font-size:16px;font-weight:500;color:var(--mut);margin-left:6px}
+.area .big.over{color:var(--red)}
+.area dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-size:14px}
+.area dt{color:var(--mut)}.area dd{margin:0;font-weight:600}
+.area dd.warn{color:var(--miss)}
+.area svg{width:100%;height:56px;display:block}
+.area .go{margin-top:auto;font-weight:700;color:var(--navy)}
+.area .empty{color:var(--mut);font-size:15px}
+.back{height:36px;font-size:14px;margin-bottom:12px}
+</style>
+<section id="home" hidden>
+  <h1>Indicadores TAT Técnica</h1>
+  <p>Escolhe a área para registar os dados e ver os gráficos. Objetivo de 5 dias para análise e reparação somadas.</p>
+  <div class="areas" id="areas"></div>
+  <div class="bk"><button class="btn" id="bExp" type="button">Exportar todos os dados (JSON)</button><label class="btn" for="fImp" style="display:inline-flex;align-items:center">Importar dados (JSON)</label><input type="file" id="fImp" accept=".json,application/json" hidden><span id="bkMsg"></span></div>
+</section>
+<div id="areaV" hidden>
+<button class="btn back" id="bHome" type="button">‹ Painel inicial</button>
+<header class="top">
+  <div><h1><span id="aName">TAT Técnica</span> <span id="yr">2026</span></h1><div class="yn"><button class="btn" id="yPrev" aria-label="Ano anterior">‹ ano</button><button class="btn" id="yNext" aria-label="Ano seguinte">ano ›</button></div><p>Registo diário e semanal do tempo de análise e reparação, com objetivo de 5 dias.</p></div>
+  <div class="stats">
+    <div class="stat"><span>Dias registados até</span><b id="sDay">…</b></div>
+    <div class="stat"><span>Semanas registadas até</span><b id="sWeek">…</b></div>
+    <div class="stat" id="sMissBox"><span>Em falta</span><b id="sMiss">…</b></div>
+  </div>
+</header>
+</div>
+<div id="areaV2" hidden>
+<div class="bar" id="yearBar" aria-label="Progresso do registo no ano"><i id="barFill" style="width:0"></i><em id="barToday"></em><small id="barTodayL">hoje</small></div>
+</div>
+<p class="note" id="dbNote">A carregar os dados…</p>
+<div id="areaV3" hidden>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:18px;align-items:start}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.cal{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px 14px;align-items:start}
+.mo h3{margin:0 0 6px;font:600 14px Inter,sans-serif;display:flex;justify-content:space-between}
+.mo h3 span{color:var(--mut);font-weight:500;font-size:12px}
+.wr{display:grid;grid-template-columns:34px minmax(0,1fr) auto 32px;gap:7px;align-items:center;width:100%;min-height:40px;padding:4px 6px 4px 4px;margin-bottom:4px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);text-align:left;font-size:13px}
+.wr:hover{border-color:var(--navy)}
+.wr.open{border-color:var(--navy);border-bottom-left-radius:0;border-bottom-right-radius:0;margin-bottom:0}
+.rg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tv{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.dots{display:flex;gap:3px}.dt{width:7px;height:7px;border-radius:50%;background:var(--line)}
+.dt.ok{background:var(--an)}.dt.miss{background:var(--miss)}.dt.hol{background:transparent;border:1px solid var(--mut)}
+.wk{height:28px;border-radius:5px;border:1.5px solid transparent;font-size:11px;font-weight:700;display:grid;place-items:center}
+.wk.ok{background:var(--navy);color:var(--card)}
+.wk.prov{background:repeating-linear-gradient(45deg,var(--navy) 0 4px,var(--an) 4px 8px);color:#fff}
+.wk.miss{border-color:var(--miss);color:var(--miss)}
+.wk.fut,.wk.none{color:var(--mut);background:color-mix(in srgb,var(--line) 45%,transparent)}
+.days{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:6px;border:1px solid var(--navy);border-top:0;border-radius:0 0 8px 8px;margin-bottom:6px}
+.c{height:44px;border-radius:6px;border:1.5px solid transparent;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;padding:0;background:none;color:var(--ink)}
+.c small{font-size:10px;opacity:.8}
+.c.ok{background:var(--an);color:#fff;font-weight:600}
+.c.miss{border-color:var(--miss);color:var(--miss);font-weight:600}
+.c.fut,.c.none{color:var(--mut);background:color-mix(in srgb,var(--line) 45%,transparent)}
+.c.hol{color:var(--mut);background:repeating-linear-gradient(45deg,var(--line) 0 3px,transparent 3px 7px)}
+.c.today{box-shadow:0 0 0 2px var(--ink)}
+.sel{outline:3px solid var(--red);outline-offset:1px}
+.c:focus-visible,.wk:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--navy);outline-offset:2px}
+.hidn{font-size:12px;color:var(--mut);margin:4px 0 0}
+.shw{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut);margin-top:12px;min-height:32px}.shw input{width:18px;height:18px}
+.leg{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:14px;font-size:13px;color:var(--mut)}
+.leg span{display:flex;align-items:center;gap:6px}
+.leg i{width:16px;height:16px;border-radius:4px;display:inline-block;border:1.5px solid transparent}
+</style>
+<div class="main">
+<section class="card" aria-label="Calendário">
+  <div class="cal" id="cal"></div>
+  <div class="leg">
+    <span><i style="background:var(--an);border-radius:50%;width:10px;height:10px"></i>Dia registado</span>
+    <span><i style="background:var(--navy)"></i>Semana registada</span>
+    <span><i style="background:repeating-linear-gradient(45deg,var(--navy) 0 4px,var(--an) 4px 8px)"></i>Semana provisória</span>
+    <span><i style="border-color:var(--miss)"></i>Em falta</span>
+    <span><i style="background:repeating-linear-gradient(45deg,var(--line) 0 3px,transparent 3px 7px)"></i>Feriado</span>
+  </div>
+</section>
+
+<style>
+#ed h2{font-size:22px;color:var(--navy)}
+#ed .sub{color:var(--mut);font-size:14px;margin:4px 0 14px}
+.fld[hidden]{display:none}
+.fld{display:grid;grid-template-columns:1fr 110px;align-items:center;gap:8px;margin-bottom:10px}
+.fld input:disabled{opacity:.75}
+.fld input{font:inherit;font-size:16px;height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink);text-align:right}
+.tot{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:10px;margin:4px 0 12px;font-weight:700}
+.tot.over b{color:var(--red)}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;margin-bottom:12px;min-height:32px}
+.chk input{width:20px;height:20px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600}
+.btn.pri{background:var(--navy);color:var(--card);border-color:var(--navy)}
+.btn:disabled{opacity:.5;cursor:default}
+.drop{margin-top:14px;border:1.5px dashed var(--line);border-radius:10px;padding:12px;font-size:13px;color:var(--mut);text-align:center}
+.drop.on{border-color:var(--navy);color:var(--navy)}
+.drop label{color:var(--navy);font-weight:600;cursor:pointer;text-decoration:underline}
+#msg{font-size:13px;margin-top:10px;min-height:20px}
+.nav2{display:flex;gap:8px;margin-top:14px}
+</style>
+<section class="card" id="ed" aria-live="polite">
+  <h2 id="edT">Escolhe um dia</h2>
+  <div class="sub" id="edS">Clica num dia ou numa semana do calendário.</div>
+  <form id="edF">
+    <div class="fld"><label for="iA">TAT Análise (dias)</label><input id="iA" inputmode="decimal" autocomplete="off"></div>
+    <div class="fld"><label for="iR">TAT Reparação (dias)</label><input id="iR" inputmode="decimal" autocomplete="off"></div>
+    <div class="fld" id="nA"><label for="iNA">Nº de análises (opcional)</label><input id="iNA" inputmode="numeric" autocomplete="off"></div>
+    <div class="fld" id="nW"><label for="iN">Nº de reparações (opcional)</label><input id="iN" inputmode="numeric" autocomplete="off"></div>
+    <div class="tot" id="totBox"><span>Total</span><b id="tot">–</b></div>
+    <label class="chk" id="provW"><input type="checkbox" id="iP">Valor provisório (semana ainda incompleta)</label>
+    <label class="chk"><input type="checkbox" id="iNext" checked>Depois de guardar, ir para o próximo em falta</label>
+    <div class="btns"><button class="btn pri" id="bSave" type="submit">Guardar</button><button class="btn" id="bDel" type="button">Apagar</button></div>
+  </form>
+  <div class="drop" id="drop" hidden>Cola aqui o print (Ctrl+V), arrasta-o ou <label for="fImg">escolhe a imagem</label>, e os valores são lidos automaticamente.<input type="file" id="fImg" accept="image/*" hidden></div>
+  <div id="msg"></div>
+  <div class="nav2"><button class="btn" id="bMiss" type="button">Próximo em falta</button></div>
+</section>
+</div>
+
+<style>
+.charts{display:grid;gap:18px;margin-top:18px}
+.ch .hdr{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.ch h2{font-size:20px}
+.ch .ctl{display:flex;gap:8px;align-items:center}
+.ch .ctl span{font-size:14px;color:var(--mut);white-space:nowrap}
+.fig{position:relative;min-height:340px;background:#fff;border-radius:8px}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+#figH{min-height:440px}
+.hsub{font-size:14px;color:var(--mut)}
+</style>
+<div class="charts">
+<section class="card ch">
+  <div class="hdr"><h2 id="wkT">Semana</h2>
+    <div class="ctl"><button class="btn" id="wPrev" aria-label="Semana anterior">‹</button><span id="wkL"></span><button class="btn" id="wNext" aria-label="Semana seguinte">›</button><button class="btn pri pdf" data-c="w">PDF A4</button></div></div>
+  <div class="fig" id="figW"><canvas id="cvW"></canvas></div>
+</section>
+<section class="card ch">
+  <div class="hdr"><div><h2>Histórico semanal</h2><span class="hsub" id="hSub"></span></div><div class="ctl"><button class="btn pri pdf" data-c="h">PDF A4</button></div></div>
+  <div class="fig" id="figH"><canvas id="cvH"></canvas></div>
+</section>
+</div>
+</div>
+</div>
+
+<!-- ============================================================
+     CONFIGURAÇÃO DO FIREBASE
+     Substitui o objeto abaixo pelo que o Firebase te dá em
+     Definições do projeto > As tuas apps > Configuração do SDK.
+     ============================================================ -->
+<script>
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCiGnqhjt4sFr-njSAXXPKBqa34IsH2wXk",
+  authDomain: "indicadores-tat.firebaseapp.com",
+  projectId: "indicadores-tat",
+  storageBucket: "indicadores-tat.firebasestorage.app",
+  messagingSenderId: "541003923071",
+  appId: "1:541003923071:web:229385261a325b9de8494a"
+};
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const fromKey=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const addD=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const monOf=d=>addD(d,-((d.getDay()+6)%7));
+const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const MESL=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const DOW=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+const f1=v=>(Math.round(v*10)/10).toFixed(1).replace('.',',');
+const dm=d=>d.getDate()+' '+MES[d.getMonth()];
+const NAVY='#1f3f66',AN='#4a7fb5',REP='#9ec5e8',RED='#c62828',TARGET=5;
+const now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate()),todayK=key(today);
+let Y=today.getFullYear();
+
+function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;return new Date(y,mo-1,da)}
+const holC={};
+function hols(y){if(holC[y])return holC[y];const E=easter(y);const s=new Set(['01-01','04-25','05-01','06-10','08-15','10-05','11-01','11-11','12-01','12-08','12-25'].map(x=>y+'-'+x));[addD(E,-47),addD(E,-2),addD(E,60)].forEach(d=>s.add(key(d)));return holC[y]=s}
+const isHol=d=>hols(d.getFullYear()).has(key(d));
+const isWork=d=>d.getDay()>0&&d.getDay()<6&&!isHol(d);
+function owner(m){const f=addD(m,4);return f.getFullYear()===m.getFullYear()?{y:f.getFullYear(),mo:f.getMonth()}:{y:m.getFullYear(),mo:m.getMonth()}}
+const wkC={};
+function weeks(y){if(wkC[y])return wkC[y];const out=[],cnt={};let m=monOf(new Date(y-1,11,20));const end=new Date(y+1,0,8);
+  while(m<end){const o=owner(m);if(o.y===y){cnt[o.mo]=(cnt[o.mo]||0)+1;out.push({m,k:key(m),y,mo:o.mo,idx:cnt[o.mo]})}m=addD(m,7)}return wkC[y]=out}
+function weekByKey(k){const m=fromKey(k),o=owner(m);return weeks(o.y).find(w=>w.k===k)}
+const wLabel=w=>MES[w.mo]+' S'+w.idx;
+const wRange=w=>dm(w.m)+' a '+dm(addD(w.m,4));
+const wShort=w=>{const e=addD(w.m,4);return w.m.getMonth()===e.getMonth()?w.m.getDate()+'–'+dm(e):dm(w.m)+'–'+dm(e)};
+
+const AREAS={pd:{name:'Pequenos Domésticos',path:'tat',hash:'pequenos-domesticos',file:'PD'},mob:{name:'Mobile',path:'tatmob',hash:'mobile',file:'Mobile'}};
+const SA={pd:{days:{},weeks:{}},mob:{days:{},weeks:{}}};
+let A='pd',S=SA.pd,inArea=false,sel=null,chartW=monOf(today),db=null,canWrite=true,sample=null,dl=null;
+
+let EW={};
+function buildEW(){
+  const g={};for(const k in S.days){const m=key(monOf(fromKey(k)));(g[m]=g[m]||[]).push(S.days[k])}
+  EW=Object.assign({},S.weeks);
+  for(const m in g){const L=g[m],n=L.length,wd=[0,1,2,3,4].filter(i=>isWork(addD(fromKey(m),i))).length;
+    const pR=L.every(v=>v.q>0),pA=L.every(v=>v.qa>0),wr=v=>pR?v.q:1,wa=v=>pA?v.qa:1,TR=L.reduce((x,v)=>x+wr(v),0),TA=L.reduce((x,v)=>x+wa(v),0);
+    const calc={a:L.reduce((x,v)=>x+v.a*wa(v),0)/TA,r:L.reduce((x,v)=>x+v.r*wr(v),0)/TR,prov:n<wd,auto:true,n,wd,pA,pR,qa:pA?TA:0,q:pR?TR:0};
+    const man=S.weeks[m];EW[m]=man&&!man.prov?Object.assign({},man,{off:true,calc}):calc}
+}
+function stats(){
+  buildEW();
+  const dk=Object.keys(S.days).sort(),wk=Object.keys(EW).sort();
+  const firstD=dk[0],lastD=dk[dk.length-1],firstW=wk[0],lastW=wk[wk.length-1];
+  const missD=[],missW=[];
+  if(firstD){for(let d=fromKey(firstD);d<today;d=addD(d,1)){if(isWork(d)&&!S.days[key(d)])missD.push(key(d))}}
+  if(firstW){for(const y of [fromKey(firstW).getFullYear(),Y].filter((v,i,a)=>a.indexOf(v)===i))for(const w of weeks(y)){if(w.k>=firstW&&addD(w.m,4)<today&&!EW[w.k])missW.push(w.k)}}
+  return{firstD,lastD,firstW,lastW,missD,missW};
+}
+let ST=stats();
+function dayState(d){const k=key(d);if(S.days[k])return'ok';if(isHol(d))return'hol';if(d>=today)return'fut';if(ST.firstD&&k>=ST.firstD)return'miss';return'none'}
+let showAll=true;
+function weekDone(m){const v=EW[key(m)];if(!v||v.prov)return false;for(let i=0;i<5;i++){const d=addD(m,i);if(isWork(d)&&!S.days[key(d)])return false}return true}
+function weekState(w){const v=EW[w.k];if(v)return v.prov?'prov':'ok';if(addD(w.m,4)>=today)return'fut';if(ST.firstW&&w.k>=ST.firstW)return'miss';return'none'}
+
+function renderStatus(){
+  ST=stats();
+  $('#yr').textContent=Y;
+  $('#sDay').textContent=ST.lastD?dm(fromKey(ST.lastD))+' ('+DOW[fromKey(ST.lastD).getDay()]+')':'sem registos';
+  if(ST.lastW){const w=weekByKey(ST.lastW),v=EW[ST.lastW];$('#sWeek').textContent=wLabel(w)+(v.prov?' (provisória)':'')}else $('#sWeek').textContent='sem registos';
+  const n=ST.missD.length+ST.missW.length;
+  $('#sMiss').textContent=n?[ST.missD.length?ST.missD.length+(ST.missD.length>1?' dias':' dia'):'',ST.missW.length?ST.missW.length+(ST.missW.length>1?' semanas':' semana'):''].filter(Boolean).join(' e '):'nada';
+  $('#sMissBox').classList.toggle('warn',n>0);
+  const y0=new Date(Y,0,1),len=(new Date(Y+1,0,1)-y0)/864e5,pos=d=>Math.max(0,Math.min(100,(d-y0)/864e5/len*100));
+  $('#barFill').style.width=(ST.lastD?pos(addD(fromKey(ST.lastD),1)):ST.lastW?pos(addD(fromKey(ST.lastW),5)):0)+'%';
+  $('#barToday').style.left=pos(today)+'%';$('#barTodayL').style.left=pos(today)+'%';$('#barTodayL').textContent='hoje, '+dm(today);
+}
+
+let openW=null;
+const DS=['seg','ter','qua','qui','sex'];
+function renderCal(){
+  let h='';
+  for(let mo=0;mo<12;mo++){
+    const own=weeks(Y).filter(w=>w.mo===mo),done=own.filter(w=>EW[w.k]).length;let hid=0;
+    h+=`<div class="mo"><h3>${MESL[mo]}<span>${done}/${own.length} sem.</span></h3>`;
+    for(const w of own){
+      if(!showAll&&weekDone(w.m)&&openW!==w.k){hid++;continue}
+      const st=weekState(w),v=EW[w.k],open=openW===w.k;
+      const dots=[0,1,2,3,4].map(i=>`<i class="dt ${dayState(addD(w.m,i))}"></i>`).join('');
+      h+=`<button class="wr${open?' open':''}${sel&&sel.t==='w'&&sel.k===w.k?' sel':''}" data-w="${w.k}" aria-expanded="${open}"><b class="wk ${st}">S${w.idx}</b><span class="rg" title="${wRange(w)}">${wShort(w)}</span><span class="dots">${dots}</span><span class="tv">${v?f1(v.a+v.r):'–'}</span></button>`;
+      if(open){h+='<div class="days">';
+        for(let i=0;i<5;i++){const d=addD(w.m,i),k=key(d),ds=dayState(d),dv=S.days[k];
+          h+=`<button class="c ${ds}${k===todayK?' today':''}${sel&&sel.t==='d'&&sel.k===k?' sel':''}" data-d="${k}" title="${DOW[d.getDay()]}, ${dm(d)}${dv?': '+f1(dv.a+dv.r)+' dias'+(dv.qa?', '+dv.qa+' análises':'')+(dv.q?', '+dv.q+' reparações':''):ds==='hol'?' (feriado)':''}"><small>${DS[i]}</small>${d.getDate()}</button>`}
+        h+='</div>'}
+    }
+    if(hid)h+=`<p class="hidn">${hid===own.length?'Tudo registado':hid+(hid>1?' semanas completas ocultas':' semana completa oculta')}</p>`;
+    h+='</div>';
+  }
+  $('#cal').innerHTML=h;
+}
+
+const num=s=>{const v=parseFloat(String(s).replace(',','.'));return isFinite(v)&&v>=0?v:null};
+function updTot(){const a=num($('#iA').value),r=num($('#iR').value);const t=a!=null&&r!=null?a+r:null;$('#tot').textContent=t==null?'–':f1(t)+' dias';$('#totBox').classList.toggle('over',t!=null&&t>TARGET)}
+function select(t,k){
+  sel={t,k};openW=t==='w'?k:key(monOf(fromKey(k)));
+  const v=t==='d'?S.days[k]:EW[k],au=t==='w'&&v&&v.auto,c=au?v:v&&v.calc;
+  const how=c?'Média dos dias '+f1(c.a+c.r)+' (análise '+(c.pA?'pesada por '+c.qa+' análises':'média simples')+', reparação '+(c.pR?'pesada por '+c.q+' reparações':'média simples')+').':'';
+  if(t==='d'){const d=fromKey(k);$('#edT').textContent=DOW[d.getDay()][0].toUpperCase()+DOW[d.getDay()].slice(1)+', '+dm(d);$('#edS').textContent=isHol(d)?'Feriado':(v?'Dia registado':'Dia sem dados');chartW=monOf(d)}
+  else{const w=weekByKey(k);$('#edT').textContent='Semana '+wLabel(w);$('#edS').textContent=wRange(w)+(au?' · calculada a partir de '+v.n+' de '+v.wd+' dias'+(v.prov?' (provisória)':''):v&&v.off?' · valor oficial registado':v?' · registada':' · sem dados');chartW=w.m}
+  $('#provW').hidden=t!=='w';
+  $('#iA').value=v?f1(v.a):'';$('#iR').value=v?f1(v.r):'';$('#iP').checked=!!(v&&v.prov);
+  $('#bDel').disabled=t==='d'?!v:!S.weeks[k];
+  $('#msg').textContent=t!=='w'?'':au?how+' Para usar o valor oficial do dashboard, escreve-o e guarda sem marcar provisório.':v&&v.off?how+' Está a ser usado o valor oficial. Apaga-o para voltar à média dos dias.':'';
+  $('#nW').hidden=$('#nA').hidden=t!=='d';$('#iN').value=t==='d'&&v&&v.q?String(v.q):'';$('#iNA').value=t==='d'&&v&&v.qa?String(v.qa):'';
+  updTot();renderCal();drawAll();
+  $('#drop').hidden=!sample;
+}
+function nextMissing(){
+  const list=[...ST.missD.map(k=>({t:'d',k})),...ST.missW.map(k=>({t:'w',k}))].sort((a,b)=>a.k<b.k?-1:a.k>b.k?1:a.t==='d'?-1:1);
+  if(list.length)return list[0];
+  if(!Object.keys(S.days).length&&!Object.keys(S.weeks).length)return{t:'w',k:weeks(Y)[0].k};
+  const d=today;return isWork(d)&&!S.days[todayK]?{t:'d',k:todayK}:null;
+}
+
+const queue={};
+function persist(col){
+  if(!db)return Promise.resolve();
+  const body={entries:JSON.parse(JSON.stringify(S[col]))},qk=A+col,p=AREAS[A].path+'/'+col;
+  queue[qk]=(queue[qk]||Promise.resolve()).catch(()=>{}).then(()=>db.doc(p).set(body)).catch(e=>{
+    if(e&&(e.code==='invalid_argument'||e.code==='permission-denied')){canWrite=false;note('Sem permissão para guardar. Verifica as regras do Firestore.',true)}
+    else note('Não foi possível guardar. Tenta de novo daqui a pouco.',true);throw e});
+  return queue[qk];
+}
+function note(t,err){const n=$('#dbNote');n.textContent=t;n.classList.toggle('err',!!err);n.hidden=!t}
+
+$('#edF').addEventListener('submit',async e=>{
+  e.preventDefault();if(!sel)return;
+  const a=num($('#iA').value),r=num($('#iR').value);
+  if(a==null||r==null){$('#msg').textContent='Preenche os dois valores com números (ex. 1,8).';return}
+  const col=sel.t==='d'?'days':'weeks',v={a:Math.round(a*100)/100,r:Math.round(r*100)/100};
+  if(sel.t==='w'&&$('#iP').checked)v.prov=true;
+  if(sel.t==='d'){const q=parseInt($('#iN').value,10),qa=parseInt($('#iNA').value,10);
+    if(($('#iN').value.trim()&&!(q>0))||($('#iNA').value.trim()&&!(qa>0))){$('#msg').textContent='As quantidades têm de ser números inteiros maiores que zero.';return}
+    if(q>0)v.q=q;if(qa>0)v.qa=qa}
+  S[col][sel.k]=v;renderStatus();
+  const prev=sel;
+  try{await persist(col);$('#msg').textContent='Guardado.'}catch(_){$('#msg').textContent='Não ficou guardado.'}
+  if($('#iNext').checked){const n=nextMissing();if(n){select(n.t,n.k);$('#msg').textContent='Guardado. Segue-se este.';$('#iA').focus();return}}
+  select(prev.t,prev.k);$('#msg').textContent='Guardado.';
+});
+$('#bDel').addEventListener('click',async()=>{if(!sel)return;const col=sel.t==='d'?'days':'weeks';delete S[col][sel.k];renderStatus();try{await persist(col)}catch(_){}select(sel.t,sel.k);$('#msg').textContent='Apagado.'});
+$('#iA').addEventListener('input',updTot);$('#iR').addEventListener('input',updTot);
+$('#cal').addEventListener('click',e=>{const b=e.target.closest('[data-d],[data-w]');if(!b)return;if(b.dataset.d)return select('d',b.dataset.d);if(openW===b.dataset.w&&sel&&sel.t==='w'&&sel.k===b.dataset.w){openW=null;renderCal();return}select('w',b.dataset.w)});
+$('#bMiss').addEventListener('click',()=>{const n=nextMissing();if(n)select(n.t,n.k);else $('#msg').textContent='Não há nada em falta.'});
+$('#yPrev').addEventListener('click',()=>{Y--;renderAll()});$('#yNext').addEventListener('click',()=>{Y++;renderAll()});
+$('#wPrev').addEventListener('click',()=>{chartW=addD(chartW,-7);drawAll()});
+$('#wNext').addEventListener('click',()=>{chartW=addD(chartW,7);drawAll()});
+
+/* leitura de prints */
+async function readImg(blob){
+  if(!sample||!sel)return;
+  $('#msg').textContent='A ler o print…';
+  try{
+    const v=await sample.json([{role:'user',content:'A imagem é um print de um dashboard com as linhas "TAT Análise", "TAT Reparação" e "TAT Geral", com valores em dias (vírgula decimal). Ignora o TAT Geral. Responde só com JSON no formato {"analise":número,"reparacao":número}, com ponto decimal.'}],{images:[blob],modelTier:'quick'});
+    const a=num(v&&v.analise),r=num(v&&v.reparacao);
+    if(a==null||r==null)throw 0;
+    $('#iA').value=f1(a);$('#iR').value=f1(r);updTot();$('#msg').textContent='Valores lidos do print. Confirma e carrega em Guardar.';
+  }catch(e){$('#msg').textContent=e&&e.code==='rate_limited'?'Muitos pedidos seguidos. Espera um pouco.':'Não consegui ler o print. Escreve os valores à mão.'}
+}
+const drop=$('#drop');
+document.addEventListener('paste',e=>{const it=[...(e.clipboardData||{}).items||[]].find(i=>i.type.startsWith('image/'));if(it&&sel&&sample){e.preventDefault();readImg(it.getAsFile())}});
+drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('on')});
+drop.addEventListener('dragleave',()=>drop.classList.remove('on'));
+drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('on');const f=[...e.dataTransfer.files].find(f=>f.type.startsWith('image/'));if(f)readImg(f)});
+$('#fImg').addEventListener('change',e=>{const f=e.target.files[0];if(f)readImg(f);e.target.value=''});
+
+/* gráficos */
+let hatchP=null;
+function hatch(ctx,k){const c=document.createElement('canvas');const s=Math.round(8*k);c.width=c.height=s;const x=c.getContext('2d');x.strokeStyle='rgba(31,63,102,.85)';x.lineWidth=1.4*k;x.beginPath();x.moveTo(0,s);x.lineTo(s,0);x.moveTo(-s/2,s/2);x.lineTo(s/2,-s/2);x.moveTo(s/2,s*1.5);x.lineTo(s*1.5,s/2);x.stroke();return ctx.createPattern(c,'repeat')}
+function vtext(ctx,t,x,y,k){ctx.save();ctx.translate(x,y);ctx.rotate(-Math.PI/2);const w=ctx.measureText(t).width;ctx.fillStyle='rgba(255,255,255,.92)';ctx.fillRect(-1*k,-7*k,w+4*k,14*k);ctx.fillStyle=NAVY;ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(t,1*k,0);ctx.restore()}
+function drawChart(ctx,W,H,c,k){
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
+  const F=(s,w)=>`${w||400} ${s*k}px Inter, system-ui, sans-serif`;
+  let top=14*k;
+  if(c.title){ctx.fillStyle=NAVY;ctx.font=F(c.titleSize||18,700);ctx.textAlign='center';ctx.textBaseline='top';ctx.fillText(c.title,W/2,10*k);top=50*k}
+  const items=c.items;
+  if(!items.length){ctx.fillStyle='#5d6673';ctx.font=F(14);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('Ainda não há dados para mostrar.',W/2,H/2);return}
+  const lg=[['TAT Análise','b',AN],['TAT Reparação','b',REP],['Total (tendência)','l',NAVY],['Objetivo ('+f1(TARGET)+' dias)','d',RED]];ctx.font=F(12);const ws=lg.map(l=>ctx.measureText(l[0]).width+30*k),two=ws.reduce((a,b)=>a+b,0)+42*k>W-16*k;
+  const legH=(two?56:34)*k,xl=(c.groups?46:items.some(i=>i.sub)?40:24)*k,L=46*k,R=12*k;
+  const pw=W-L-R,ph=H-top-legH-xl,n=items.length+(c.sum?1.7:0),slot=pw/n;
+  const tots=items.filter(i=>!i.empty).map(i=>i.a+i.r);if(c.sum)tots.push(c.sum.a+c.sum.r);
+  let mx=Math.max(TARGET*1.35,...tots.map(v=>v*(slot<34*k?1.3:1.25)));const st=mx<=8?1:mx<=16?2:mx<=30?2.5:5;mx=Math.ceil(mx/st)*st;
+  const y=v=>top+ph-(v/mx)*ph,cx=i=>L+slot*(i+.5),bw=Math.min(slot*.66,90*k),small=slot<34*k;
+  ctx.font=F(11);ctx.textAlign='right';ctx.textBaseline='middle';
+  for(let v=0;v<=mx+1e-9;v+=st){ctx.strokeStyle=v?'#e6e9ee':'#555';ctx.lineWidth=v?1*k:1.2*k;ctx.beginPath();ctx.moveTo(L,y(v));ctx.lineTo(W-R,y(v));ctx.stroke();ctx.fillStyle='#5d6673';ctx.fillText(st%1?f1(v):String(v),L-6*k,y(v))}
+  ctx.save();ctx.translate(12*k,top+ph/2);ctx.rotate(-Math.PI/2);ctx.textAlign='center';ctx.fillText('Dias',0,0);ctx.restore();
+  if(c.groups)c.groups.forEach((g,gi)=>{if(gi){const x=L+slot*g.from;ctx.strokeStyle='#cfd4da';ctx.setLineDash([2*k,3*k]);ctx.lineWidth=1*k;ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,top+ph);ctx.stroke();ctx.setLineDash([])}});
+  const pat=hatch(ctx,k);
+  const bar=(x,a,r,prov,outline)=>{
+    ctx.fillStyle=AN;ctx.fillRect(x-bw/2,y(a),bw,y(0)-y(a));ctx.fillStyle=REP;ctx.fillRect(x-bw/2,y(a+r),bw,y(a)-y(a+r));
+    if(prov){ctx.fillStyle=pat;ctx.fillRect(x-bw/2,y(a+r),bw,y(0)-y(a+r))}
+    if(outline){ctx.strokeStyle=NAVY;ctx.lineWidth=2*k;ctx.strokeRect(x-bw/2,y(a+r),bw,y(0)-y(a+r));ctx.beginPath();ctx.moveTo(x-bw/2,y(a));ctx.lineTo(x+bw/2,y(a));ctx.stroke()}
+    if(bw>=30*k){ctx.font=F(12,700);ctx.textAlign='center';ctx.textBaseline='middle';
+      if(y(0)-y(a)>=16*k){ctx.fillStyle='#fff';ctx.fillText(f1(a),x,(y(0)+y(a))/2)}
+      if(y(a)-y(a+r)>=16*k){ctx.fillStyle=NAVY;ctx.fillText(f1(r),x,(y(a)+y(a+r))/2)}}
+  };
+  items.forEach((it,i)=>{
+    if(it.empty){ctx.fillStyle='#8a929c';ctx.font=F(small?9:11);ctx.textAlign='center';ctx.textBaseline='bottom';if(it.hol)small?vtext(ctx,'feriado',cx(i),y(0)-4*k,k):ctx.fillText('Feriado',cx(i),y(0)-4*k);else if(!small)ctx.fillText('sem dados',cx(i),y(0)-4*k);return}
+    bar(cx(i),it.a,it.r,it.prov,false)});
+  let sx=null;
+  if(c.sum){const sep=L+slot*(items.length+.35);ctx.strokeStyle='#cfd4da';ctx.setLineDash([2*k,3*k]);ctx.lineWidth=1*k;ctx.beginPath();ctx.moveTo(sep,top);ctx.lineTo(sep,top+ph);ctx.stroke();ctx.setLineDash([]);
+    sx=L+slot*(items.length+1.1);if(c.sum.empty){ctx.fillStyle='#8a929c';ctx.font=F(11);ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText('sem dados',sx,y(0)-4*k)}else bar(sx,c.sum.a,c.sum.r,c.sum.prov,true)}
+  ctx.strokeStyle=RED;ctx.lineWidth=2*k;ctx.setLineDash([7*k,5*k]);ctx.beginPath();ctx.moveTo(L,y(TARGET));ctx.lineTo(W-R,y(TARGET));ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle=RED;ctx.font=F(13,700);ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText('Objetivo '+f1(TARGET)+' dias',L+8*k,top+4*k);
+  const pts=items.map((it,i)=>it.empty?null:[cx(i),y(it.a+it.r)]).filter(Boolean);
+  ctx.strokeStyle=NAVY;ctx.lineWidth=(small?2:2.6)*k;ctx.lineJoin='round';ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();
+  ctx.fillStyle=NAVY;pts.forEach(p=>{ctx.beginPath();ctx.arc(p[0],p[1],(small?3:5)*k,0,7);ctx.fill()});
+  const lab=(x,t)=>{const v=f1(t);if(small){ctx.font=F(slot<15*k?Math.max(7.5,slot/k*.62):10,700);vtext(ctx,v,x,y(t)-(slot<15*k?5:7)*k,k)}else{ctx.font=F(14,700);ctx.textAlign='center';ctx.textBaseline='bottom';const w=ctx.measureText(v).width;ctx.fillStyle='rgba(255,255,255,.92)';ctx.fillRect(x-w/2-3*k,y(t)-25*k,w+6*k,17*k);ctx.fillStyle=NAVY;ctx.fillText(v,x,y(t)-9*k)}};
+  const tiny=slot<15*k;items.forEach((it,i)=>{if(!it.empty)lab(cx(i),it.a+it.r)});
+  if(sx!=null&&!c.sum.empty){const s=small;ctx.font=F(14,700);ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillStyle=NAVY;ctx.fillText(f1(c.sum.a+c.sum.r),sx,y(c.sum.a+c.sum.r)-9*k)}
+  ctx.fillStyle='#222';ctx.textAlign='center';ctx.textBaseline='top';
+  if(!tiny)items.forEach((it,i)=>{ctx.font=F(small?9:12,small?400:500);ctx.fillText(it.label,cx(i),top+ph+6*k);if(it.sub){ctx.font=F(11);ctx.fillStyle='#5d6673';ctx.fillText(it.sub,cx(i),top+ph+22*k);ctx.fillStyle='#222'}});
+  if(sx!=null){ctx.font=F(12,700);ctx.fillText(c.sum.label,sx,top+ph+6*k);ctx.font=F(11);ctx.fillStyle='#5d6673';ctx.fillText(c.sum.sub,sx,top+ph+22*k)}
+  if(c.groups){ctx.fillStyle='#333';ctx.font=F(12,700);c.groups.forEach(g=>{const x=L+slot*(g.from+g.to+1)/2;ctx.fillText(g.label,x,top+ph+24*k)})}
+  ctx.font=F(12);const rows=two?[[0,1],[2,3]]:[[0,1,2,3]];
+  rows.forEach((rw,ri)=>{const tw=rw.reduce((a,i)=>a+ws[i],0)+(rw.length-1)*14*k;let lx=(W-tw)/2;const ly=H-legH+(two?14+ri*22:17)*k;
+  rw.forEach(i=>{const l=lg[i];ctx.fillStyle=l[2];ctx.strokeStyle=l[2];if(l[1]==='b')ctx.fillRect(lx,ly-6*k,20*k,12*k);else{ctx.lineWidth=2.4*k;if(l[1]==='d')ctx.setLineDash([5*k,4*k]);ctx.beginPath();ctx.moveTo(lx,ly);ctx.lineTo(lx+20*k,ly);ctx.stroke();ctx.setLineDash([]);if(l[1]==='l'){ctx.beginPath();ctx.arc(lx+10*k,ly,4*k,0,7);ctx.fill()}}
+    ctx.fillStyle='#333';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(l[0],lx+26*k,ly);lx+=ws[i]+14*k})});
+}
+function cfgW(){
+  const w=weekByKey(key(chartW));const items=[];
+  for(let i=0;i<5;i++){const d=addD(chartW,i),v=S.days[key(d)];items.push(v?{label:dm(d),sub:DOW[d.getDay()]+(v.qa||v.q?' · '+[v.qa?v.qa+' an.':'',v.q?v.q+' rep.':''].filter(Boolean).join(' '):''),a:v.a,r:v.r}:{label:dm(d),sub:DOW[d.getDay()],empty:true,hol:isHol(d)})}
+  const v=EW[w.k];
+  return{w,items,sum:v?{label:'Semana',sub:(v.prov?'provisório':wLabel(w))+(v.pA||v.pR?' · '+[v.pA?v.qa+' an.':'',v.pR?v.q+' rep.':''].filter(Boolean).join(' '):''),a:v.a,r:v.r,prov:v.prov}:{label:'Semana',sub:wLabel(w),empty:true}};
+}
+const SPAN=52;
+function cfgH(){
+  const wk=Object.keys(EW).sort();if(!wk.length)return{items:[]};
+  const ly=weekByKey(wk[wk.length-1]).y,all=[...weeks(ly-1),...weeks(ly)];
+  const to=all.findIndex(w=>w.k===wk[wk.length-1]),f0=Math.max(0,all.findIndex(w=>w.k>=wk[0])),list=all.slice(Math.max(f0,to-SPAN+1),to+1);
+  const items=list.map(w=>{const v=EW[w.k];return v?{label:'S'+w.idx,a:v.a,r:v.r,prov:v.prov}:{label:'S'+w.idx,empty:true}});
+  const groups=[];list.forEach((w,i)=>{const g=groups[groups.length-1];if(g&&g.mo===w.mo)g.to=i;else groups.push({mo:w.mo,label:MES[w.mo]+(list[0].y!==list[list.length-1].y?' '+String(w.y).slice(2):''),from:i,to:i})});
+  return{items,groups,from:list[0],to:list[list.length-1]};
+}
+function paint(cv,c){const W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;const r=window.devicePixelRatio||1;cv.width=Math.round(W*r);cv.height=Math.round(H*r);const ctx=cv.getContext('2d');ctx.setTransform(r,0,0,r,0,0);drawChart(ctx,W,H,c,W<520?.85:1)}
+function drawAll(){
+  const cw=cfgW();$('#wkT').textContent='Semana '+wLabel(cw.w);$('#wkL').textContent=wRange(cw.w);
+  const ch=cfgH();$('#hSub').textContent=ch.from?(ch.items.length<SPAN?ch.items.length+' semanas':'Últimas '+SPAN+' semanas')+', de '+dm(ch.from.m)+' '+ch.from.m.getFullYear()+' a '+dm(addD(ch.to.m,4))+' '+addD(ch.to.m,4).getFullYear():'';
+  paint($('#cvW'),cw);paint($('#cvH'),ch);
+}
+const ro=new ResizeObserver(()=>drawAll());ro.observe($('#figW'));ro.observe($('#figH'));
+
+/* PDF */
+let jsReady=null;
+function loadPdf(){return jsReady||(jsReady=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';s.onload=()=>ok(window.jspdf.jsPDF);s.onerror=no;document.head.appendChild(s)}))}
+document.querySelectorAll('.pdf').forEach(b=>b.addEventListener('click',async()=>{
+  try{
+    const JsPDF=await loadPdf();const cv=document.createElement('canvas');cv.width=3508;cv.height=2480;const ctx=cv.getContext('2d');ctx.scale(2,2);
+    let c,name;
+    if(b.dataset.c==='w'){c=cfgW();c.title='TAT Técnica '+AREAS[A].name+' (análise + reparação), semana '+wLabel(c.w)+' ('+wRange(c.w)+')';name='TAT_'+AREAS[A].file+'_'+c.w.k+'.pdf'}
+    else{c=cfgH();c.title='Histórico TAT Técnica '+AREAS[A].name+' (análise + reparação), '+(c.items.length<SPAN?'de '+dm(c.from.m)+' '+c.from.m.getFullYear()+' a '+dm(addD(c.to.m,4))+' '+addD(c.to.m,4).getFullYear():'últimas '+SPAN+' semanas');name='TAT_'+AREAS[A].file+'_Historico_'+(c.to?c.to.k:Y)+'.pdf'}
+    c.titleSize=19;drawChart(ctx,1754,1240,c,1.6);
+    const pdf=new JsPDF({orientation:'landscape',unit:'mm',format:'a4'});pdf.addImage(cv.toDataURL('image/png'),'PNG',0,0,297,210);
+    await dl.save({filename:name,data:pdf.output('blob')});
+  }catch(e){if(!e||e.code!=='declined')$('#msg').textContent='Não foi possível gerar o PDF.'}
+}));
+
+function renderAll(){if(!inArea)return renderHome();renderStatus();renderCal();drawAll()}
+function summary(a){
+  S=SA[a];const st=stats(),ew=EW,yw=weeks(Y),pts=yw.map(w=>ew[w.k]?ew[w.k].a+ew[w.k].r:null);
+  const lw=st.lastW?{w:weekByKey(st.lastW),v:ew[st.lastW]}:null,n=yw.filter(w=>ew[w.k]).length;
+  S=SA[A];buildEW();return{st,lw,n,tot:yw.length,pts};
+}
+function spark(pts){
+  const vals=pts.filter(v=>v!=null);if(vals.length<2)return'';
+  const W=300,H=56,mx=Math.max(TARGET*1.3,...vals)*1.05,x=i=>i/(pts.length-1)*W,y=v=>H-2-(v/mx)*(H-4);
+  let d='',pen=false;pts.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1);pen=true});
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="${W}" y1="${y(TARGET)}" y2="${y(TARGET)}" stroke="${RED}" stroke-dasharray="5 4" stroke-width="1.2" vector-effect="non-scaling-stroke"/><path d="${d}" fill="none" stroke="${AN}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function renderHome(){
+  $('#areas').innerHTML=Object.keys(AREAS).map(a=>{
+    const s=summary(a),ar=AREAS[a],miss=s.st.missD.length+s.st.missW.length;
+    if(!s.lw&&!s.st.lastD)return `<button class="area" data-a="${a}"><h2>${ar.name}</h2><p class="empty">Ainda sem dados. Começa por registar as semanas desde janeiro, ou os dias da semana atual.</p><span class="go">Começar a registar ›</span></button>`;
+    const t=s.lw?s.lw.v.a+s.lw.v.r:null;
+    return `<button class="area" data-a="${a}"><h2>${ar.name}</h2>
+      ${t!=null?`<div class="big${t>TARGET?' over':''}">${f1(t)}<small>dias em ${wLabel(s.lw.w)}${s.lw.v.prov?' (provisório)':''}</small></div>`:''}
+      ${spark(s.pts)}
+      <dl><dt>Semanas registadas</dt><dd>${s.n} de ${s.tot} em ${Y}</dd>
+      <dt>Dias registados até</dt><dd>${s.st.lastD?dm(fromKey(s.st.lastD)):'sem registos'}</dd>
+      <dt>Em falta</dt><dd class="${miss?'warn':''}">${miss?[s.st.missD.length?s.st.missD.length+(s.st.missD.length>1?' dias':' dia'):'',s.st.missW.length?s.st.missW.length+(s.st.missW.length>1?' semanas':' semana'):''].filter(Boolean).join(' e '):'nada'}</dd></dl>
+      <span class="go">Abrir ${ar.name} ›</span></button>`}).join('');
+}
+function show(a){
+  inArea=!!a;$('#home').hidden=inArea;['#areaV','#areaV2','#areaV3'].forEach(q=>$(q).hidden=!inArea);
+  if(!inArea){renderHome();return}
+  if(a!==A||!sel){A=a;S=SA[a];sel=null;openW=null;chartW=monOf(today)}
+  $('#aName').textContent='TAT '+AREAS[a].name;document.title='TAT '+AREAS[a].name;
+  renderAll();if(!sel){const n=nextMissing();if(n)select(n.t,n.k)}
+}
+function route(){const h=location.hash.slice(1);const a=Object.keys(AREAS).find(x=>AREAS[x].hash===h);show(a||null)}
+$('#areas').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)location.hash=AREAS[b.dataset.a].hash});
+$('#bHome').addEventListener('click',()=>{location.hash='painel'});
+window.addEventListener('hashchange',route);
+route();
+
+dl={save:async({filename,data})=>{const blob=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(blob);const x=document.createElement('a');x.href=u;x.download=filename;document.body.appendChild(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);return{status:'saved'}}};
+$('#bExp').addEventListener('click',async()=>{
+  const out={exportado:new Date().toISOString(),pd:SA.pd,mob:SA.mob};
+  await dl.save({filename:'TAT_dados_'+todayK+'.json',data:new Blob([JSON.stringify(out,null,1)],{type:'application/json'})});$('#bkMsg').textContent='Dados exportados.';
+});
+const cleanMap=m=>{const o={};if(m&&typeof m==='object')for(const k in m){if(!/^\d{4}-\d{2}-\d{2}$/.test(k))continue;const v=m[k]||{},a=+v.a,r=+v.r;if(!(isFinite(a)&&isFinite(r)&&a>=0&&r>=0))continue;const e={a,r};if(v.prov===true)e.prov=true;if(+v.q>0)e.q=Math.round(+v.q);if(+v.qa>0)e.qa=Math.round(+v.qa);o[k]=e}return o};
+$('#fImp').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  if(!db){$('#bkMsg').textContent='Sem ligação à base de dados.';return}
+  try{
+    const j=JSON.parse(await f.text());const areas=Object.keys(AREAS).filter(a=>j[a]);
+    if(!areas.length)throw 0;
+    const n=areas.reduce((x,a)=>x+Object.keys(cleanMap(j[a].days)).length+Object.keys(cleanMap(j[a].weeks)).length,0);
+    $('#bkMsg').textContent='A importar '+n+' registos…';
+    for(const a of areas)for(const col of ['days','weeks']){const m=cleanMap(j[a][col]);await db.doc(AREAS[a].path+'/'+col).set({entries:m})}
+    $('#bkMsg').textContent='Importação concluída: '+n+' registos. Os dados anteriores destas áreas foram substituídos.';
+  }catch(_){$('#bkMsg').textContent='O ficheiro não tem o formato esperado.'}
+});
+(()=>{
+  const cfg=window.FIREBASE_CONFIG||{};
+  if(!window.firebase||!cfg.projectId||cfg.projectId==='COLA_AQUI'){note('Falta configurar o Firebase. Cola a configuração do teu projeto no início do ficheiro index.html.',true);return}
+  let d;try{firebase.initializeApp(cfg);d=firebase.firestore()}catch(_){note('A configuração do Firebase não é válida.',true);return}
+  db=d;
+  let got=0,first=true;const tm=setTimeout(()=>note('Os dados ainda não chegaram. Verifica a ligação à internet.',true),10000);
+  const on=(a,col)=>snap=>{SA[a][col]=Object.assign({},(snap.exists&&snap.data().entries)||{});if(!snap.metadata.fromCache&&++got>=4){clearTimeout(tm);note('')}
+    renderAll();if(first&&got>=4&&inArea){first=false;sel=null;const n=nextMissing();if(n)select(n.t,n.k)}};
+  const er=e=>{clearTimeout(tm);note(e&&e.code==='permission-denied'?'Sem permissão para ler os dados. Verifica as regras do Firestore.':'Ligação aos dados perdida. Recarrega a página.',true)};
+  for(const a in AREAS)for(const col of ['days','weeks'])d.doc(AREAS[a].path+'/'+col).onSnapshot({includeMetadataChanges:true},on(a,col),er);
+})();
+}
+</script>
+</body>
+</html>
