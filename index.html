@@ -252,7 +252,7 @@ function buildEW(){
   const g={};for(const k in S.days){const m=key(monOf(fromKey(k)));(g[m]=g[m]||[]).push(S.days[k])}
   EW=Object.assign({},S.weeks);
   for(const m in g){const L=g[m],n=L.length,wd=[0,1,2,3,4].filter(i=>isWork(addD(fromKey(m),i))).length;
-    const pR=L.every(v=>v.q>0),pA=L.every(v=>v.qa>0),wr=v=>pR?v.q:1,wa=v=>pA?v.qa:1,TR=L.reduce((x,v)=>x+wr(v),0),TA=L.reduce((x,v)=>x+wa(v),0);
+    const has=x=>typeof x==='number'&&x>=0;let pR=L.every(v=>has(v.q)),pA=L.every(v=>has(v.qa));if(pR&&!L.some(v=>v.q>0))pR=false;if(pA&&!L.some(v=>v.qa>0))pA=false;const wr=v=>pR?v.q:1,wa=v=>pA?v.qa:1,TR=L.reduce((x,v)=>x+wr(v),0),TA=L.reduce((x,v)=>x+wa(v),0);
     const calc={a:L.reduce((x,v)=>x+v.a*wa(v),0)/TA,r:L.reduce((x,v)=>x+v.r*wr(v),0)/TR,prov:n<wd,auto:true,n,wd,pA,pR,qa:pA?TA:0,q:pR?TR:0};
     const man=S.weeks[m];EW[m]=man&&!man.prov?Object.assign({},man,{off:true,calc}):calc}
 }
@@ -298,7 +298,7 @@ function renderCal(){
       h+=`<button class="wr${open?' open':''}${sel&&sel.t==='w'&&sel.k===w.k?' sel':''}" data-w="${w.k}" aria-expanded="${open}"><b class="wk ${st}">S${w.idx}</b><span class="rg" title="${wRange(w)}">${wShort(w)}</span><span class="dots">${dots}</span><span class="tv">${v?f1(v.a+v.r):'–'}</span></button>`;
       if(open){h+='<div class="days">';
         for(let i=0;i<5;i++){const d=addD(w.m,i),k=key(d),ds=dayState(d),dv=S.days[k];
-          h+=`<button class="c ${ds}${k===todayK?' today':''}${sel&&sel.t==='d'&&sel.k===k?' sel':''}" data-d="${k}" title="${DOW[d.getDay()]}, ${dm(d)}${dv?': '+f1(dv.a+dv.r)+' dias'+(dv.qa?', '+dv.qa+' análises':'')+(dv.q?', '+dv.q+' reparações':''):ds==='hol'?' (feriado)':''}"><small>${DS[i]}</small>${d.getDate()}</button>`}
+          h+=`<button class="c ${ds}${k===todayK?' today':''}${sel&&sel.t==='d'&&sel.k===k?' sel':''}" data-d="${k}" title="${DOW[d.getDay()]}, ${dm(d)}${dv?': '+f1(dv.a+dv.r)+' dias'+(dv.qa!=null?', '+dv.qa+' análises':'')+(dv.q!=null?', '+dv.q+' reparações':''):ds==='hol'?' (feriado)':''}"><small>${DS[i]}</small>${d.getDate()}</button>`}
         h+='</div>'}
     }
     if(hid)h+=`<p class="hidn">${hid===own.length?'Tudo registado':hid+(hid>1?' semanas completas ocultas':' semana completa oculta')}</p>`;
@@ -319,7 +319,7 @@ function select(t,k){
   $('#iA').value=v?f1(v.a):'';$('#iR').value=v?f1(v.r):'';$('#iP').checked=!!(v&&v.prov);
   $('#bDel').disabled=t==='d'?!v:!S.weeks[k];
   $('#msg').textContent=t!=='w'?'':au?how+' Para usar o valor oficial do dashboard, escreve-o e guarda sem marcar provisório.':v&&v.off?how+' Está a ser usado o valor oficial. Apaga-o para voltar à média dos dias.':'';
-  $('#nW').hidden=$('#nA').hidden=t!=='d';$('#iN').value=t==='d'&&v&&v.q?String(v.q):'';$('#iNA').value=t==='d'&&v&&v.qa?String(v.qa):'';
+  $('#nW').hidden=$('#nA').hidden=t!=='d';$('#iN').value=t==='d'&&v&&v.q!=null?String(v.q):'';$('#iNA').value=t==='d'&&v&&v.qa!=null?String(v.qa):'';
   updTot();renderCal();drawAll();
   $('#drop').hidden=!sample;
 }
@@ -348,8 +348,8 @@ $('#edF').addEventListener('submit',async e=>{
   const col=sel.t==='d'?'days':'weeks',v={a:Math.round(a*100)/100,r:Math.round(r*100)/100};
   if(sel.t==='w'&&$('#iP').checked)v.prov=true;
   if(sel.t==='d'){const q=parseInt($('#iN').value,10),qa=parseInt($('#iNA').value,10);
-    if(($('#iN').value.trim()&&!(q>0))||($('#iNA').value.trim()&&!(qa>0))){$('#msg').textContent='As quantidades têm de ser números inteiros maiores que zero.';return}
-    if(q>0)v.q=q;if(qa>0)v.qa=qa}
+    if(($('#iN').value.trim()&&!(q>=0))||($('#iNA').value.trim()&&!(qa>=0))){$('#msg').textContent='As quantidades têm de ser números inteiros (0 ou mais).';return}
+    if(q>=0)v.q=q;if(qa>=0)v.qa=qa}
   S[col][sel.k]=v;renderStatus();
   const prev=sel;
   try{await persist(col);$('#msg').textContent='Guardado.'}catch(_){$('#msg').textContent='Não ficou guardado.'}
@@ -437,7 +437,7 @@ function drawChart(ctx,W,H,c,k){
 }
 function cfgW(){
   const w=weekByKey(key(chartW));const items=[];
-  for(let i=0;i<5;i++){const d=addD(chartW,i),v=S.days[key(d)];items.push(v?{label:dm(d),sub:DOW[d.getDay()]+(v.qa||v.q?' · '+[v.qa?v.qa+' an.':'',v.q?v.q+' rep.':''].filter(Boolean).join(' '):''),a:v.a,r:v.r}:{label:dm(d),sub:DOW[d.getDay()],empty:true,hol:isHol(d)})}
+  for(let i=0;i<5;i++){const d=addD(chartW,i),v=S.days[key(d)];items.push(v?{label:dm(d),sub:DOW[d.getDay()]+(v.qa!=null||v.q!=null?' · '+[v.qa!=null?v.qa+' an.':'',v.q!=null?v.q+' rep.':''].filter(Boolean).join(' '):''),a:v.a,r:v.r}:{label:dm(d),sub:DOW[d.getDay()],empty:true,hol:isHol(d)})}
   const v=EW[w.k];
   return{w,items,sum:v?{label:'Semana',sub:(v.prov?'provisório':wLabel(w))+(v.pA||v.pR?' · '+[v.pA?v.qa+' an.':'',v.pR?v.q+' rep.':''].filter(Boolean).join(' '):''),a:v.a,r:v.r,prov:v.prov}:{label:'Semana',sub:wLabel(w),empty:true}};
 }
@@ -516,7 +516,7 @@ $('#bExp').addEventListener('click',async()=>{
   const out={exportado:new Date().toISOString(),pd:SA.pd,mob:SA.mob};
   await dl.save({filename:'TAT_dados_'+todayK+'.json',data:new Blob([JSON.stringify(out,null,1)],{type:'application/json'})});$('#bkMsg').textContent='Dados exportados.';
 });
-const cleanMap=m=>{const o={};if(m&&typeof m==='object')for(const k in m){if(!/^\d{4}-\d{2}-\d{2}$/.test(k))continue;const v=m[k]||{},a=+v.a,r=+v.r;if(!(isFinite(a)&&isFinite(r)&&a>=0&&r>=0))continue;const e={a,r};if(v.prov===true)e.prov=true;if(+v.q>0)e.q=Math.round(+v.q);if(+v.qa>0)e.qa=Math.round(+v.qa);o[k]=e}return o};
+const cleanMap=m=>{const o={};if(m&&typeof m==='object')for(const k in m){if(!/^\d{4}-\d{2}-\d{2}$/.test(k))continue;const v=m[k]||{},a=+v.a,r=+v.r;if(!(isFinite(a)&&isFinite(r)&&a>=0&&r>=0))continue;const e={a,r};if(v.prov===true)e.prov=true;if(v.q!=null&&+v.q>=0)e.q=Math.round(+v.q);if(v.qa!=null&&+v.qa>=0)e.qa=Math.round(+v.qa);o[k]=e}return o};
 $('#fImp').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   if(!db){$('#bkMsg').textContent='Sem ligação à base de dados.';return}
